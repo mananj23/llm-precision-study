@@ -1,0 +1,656 @@
+{
+  "families": {
+    "llama31-8b": "Llama-3.1-8B-Instruct",
+    "qwen25-7b": "Qwen2.5-7B-Instruct"
+  },
+  "provenance": {
+    "n_boot": 10000,
+    "seed": 20261116
+  },
+  "noise_floors": {
+    "llama31-8b": {
+      "available": true,
+      "run_a": "20261125T211450",
+      "run_b": "20261126T143602",
+      "acc_a_pct": 70.51,
+      "acc_b_pct": 70.51,
+      "correctness_disagreement_pct": 0.0,
+      "text_disagreement_pct": 0.0,
+      "n_correctness_differ": 0,
+      "n_text_differ": 0,
+      "deterministic": true,
+      "n": 1319,
+      "source": "aggregate parsed from committed stdout.log tables; per-prompt figures from a --keep all collection. Reproduce with: python3 scripts/collect_logs.py --keep all"
+    },
+    "qwen25-7b": {
+      "available": true,
+      "run_a": "20261127T065834",
+      "run_b": "20261127T072023",
+      "acc_a_pct": 80.21,
+      "acc_b_pct": 80.29,
+      "correctness_disagreement_pct": 0.2274,
+      "text_disagreement_pct": 0.3033,
+      "n_correctness_differ": 3,
+      "n_text_differ": 4,
+      "deterministic": false,
+      "n": 1319,
+      "source": "aggregate parsed from committed stdout.log tables; per-prompt figures from a --keep all collection. Reproduce with: python3 scripts/collect_logs.py --keep all"
+    }
+  },
+  "weight_arms": {
+    "llama31-8b": {
+      "GSM8K": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 1319,
+          "accuracy_pct": 70.51,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-fp8__kv-bf16",
+          "label": "FP8 W8A8",
+          "n": 1319,
+          "accuracy_pct": 70.28,
+          "delta_pp": -0.23,
+          "ci_pp": [
+            -2.27,
+            1.82
+          ],
+          "resolved": false,
+          "churn_pct": 14.33
+        },
+        {
+          "arm": "w-int8__kv-bf16",
+          "label": "INT8 W8A8",
+          "n": 1319,
+          "accuracy_pct": 70.2,
+          "delta_pp": -0.3,
+          "ci_pp": [
+            -2.35,
+            1.67
+          ],
+          "resolved": false,
+          "churn_pct": 13.5
+        },
+        {
+          "arm": "w-int4gptq__kv-bf16",
+          "label": "INT4 GPTQ",
+          "n": 1319,
+          "accuracy_pct": 72.18,
+          "delta_pp": 1.67,
+          "ci_pp": [
+            -0.83,
+            4.25
+          ],
+          "resolved": false,
+          "churn_pct": 21.99
+        }
+      ],
+      "MMLU": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 14042,
+          "accuracy_pct": 68.25,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-fp8__kv-bf16",
+          "label": "FP8 W8A8",
+          "n": 14042,
+          "accuracy_pct": 68.23,
+          "delta_pp": -0.01,
+          "ci_pp": [
+            -0.35,
+            0.33
+          ],
+          "resolved": false,
+          "churn_pct": 4.07
+        },
+        {
+          "arm": "w-int8__kv-bf16",
+          "label": "INT8 W8A8",
+          "n": 14042,
+          "accuracy_pct": 67.7,
+          "delta_pp": -0.54,
+          "ci_pp": [
+            -0.88,
+            -0.2
+          ],
+          "resolved": true,
+          "churn_pct": 4.39
+        },
+        {
+          "arm": "w-int4gptq__kv-bf16",
+          "label": "INT4 GPTQ",
+          "n": 14042,
+          "accuracy_pct": 66.25,
+          "delta_pp": -1.99,
+          "ci_pp": [
+            -2.49,
+            -1.49
+          ],
+          "resolved": true,
+          "churn_pct": 9.43
+        }
+      ],
+      "IFEval": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 541,
+          "accuracy_pct": 47.32,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-fp8__kv-bf16",
+          "label": "FP8 W8A8",
+          "n": 541,
+          "accuracy_pct": 45.84,
+          "delta_pp": -1.48,
+          "ci_pp": [
+            -4.62,
+            1.66
+          ],
+          "resolved": false,
+          "churn_pct": 13.31
+        },
+        {
+          "arm": "w-int8__kv-bf16",
+          "label": "INT8 W8A8",
+          "n": 541,
+          "accuracy_pct": 46.4,
+          "delta_pp": -0.92,
+          "ci_pp": [
+            -4.25,
+            2.4
+          ],
+          "resolved": false,
+          "churn_pct": 16.08
+        },
+        {
+          "arm": "w-int4gptq__kv-bf16",
+          "label": "INT4 GPTQ",
+          "n": 541,
+          "accuracy_pct": 43.25,
+          "delta_pp": -4.07,
+          "ci_pp": [
+            -7.39,
+            -0.74
+          ],
+          "resolved": true,
+          "churn_pct": 15.9
+        }
+      ]
+    },
+    "qwen25-7b": {
+      "GSM8K": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 1319,
+          "accuracy_pct": 80.29,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-fp8__kv-bf16",
+          "label": "FP8 W8A8",
+          "n": 1319,
+          "accuracy_pct": 79.08,
+          "delta_pp": -1.21,
+          "ci_pp": [
+            -3.03,
+            0.68
+          ],
+          "resolved": false,
+          "churn_pct": 11.98
+        },
+        {
+          "arm": "w-int8__kv-bf16",
+          "label": "INT8 W8A8",
+          "n": 1319,
+          "accuracy_pct": 79.38,
+          "delta_pp": -0.91,
+          "ci_pp": [
+            -2.73,
+            0.91
+          ],
+          "resolved": false,
+          "churn_pct": 11.22
+        },
+        {
+          "arm": "w-int4gptq__kv-bf16",
+          "label": "INT4 GPTQ",
+          "n": 1319,
+          "accuracy_pct": 78.85,
+          "delta_pp": -1.44,
+          "ci_pp": [
+            -3.41,
+            0.61
+          ],
+          "resolved": false,
+          "churn_pct": 14.18
+        }
+      ],
+      "MMLU": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 14042,
+          "accuracy_pct": 74.19,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-fp8__kv-bf16",
+          "label": "FP8 W8A8",
+          "n": 14042,
+          "accuracy_pct": 73.94,
+          "delta_pp": -0.26,
+          "ci_pp": [
+            -0.52,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 2.49
+        },
+        {
+          "arm": "w-int8__kv-bf16",
+          "label": "INT8 W8A8",
+          "n": 14042,
+          "accuracy_pct": 74.13,
+          "delta_pp": -0.06,
+          "ci_pp": [
+            -0.39,
+            0.26
+          ],
+          "resolved": false,
+          "churn_pct": 3.85
+        },
+        {
+          "arm": "w-int4gptq__kv-bf16",
+          "label": "INT4 GPTQ",
+          "n": 14042,
+          "accuracy_pct": 73.39,
+          "delta_pp": -0.8,
+          "ci_pp": [
+            -1.25,
+            -0.33
+          ],
+          "resolved": true,
+          "churn_pct": 7.48
+        }
+      ],
+      "IFEval": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 541,
+          "accuracy_pct": 56.38,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-fp8__kv-bf16",
+          "label": "FP8 W8A8",
+          "n": 541,
+          "accuracy_pct": 56.93,
+          "delta_pp": 0.55,
+          "ci_pp": [
+            -2.59,
+            3.7
+          ],
+          "resolved": false,
+          "churn_pct": 13.86
+        },
+        {
+          "arm": "w-int8__kv-bf16",
+          "label": "INT8 W8A8",
+          "n": 541,
+          "accuracy_pct": 58.41,
+          "delta_pp": 2.03,
+          "ci_pp": [
+            -1.11,
+            5.18
+          ],
+          "resolved": false,
+          "churn_pct": 14.23
+        },
+        {
+          "arm": "w-int4gptq__kv-bf16",
+          "label": "INT4 GPTQ",
+          "n": 541,
+          "accuracy_pct": 53.23,
+          "delta_pp": -3.14,
+          "ci_pp": [
+            -6.84,
+            0.55
+          ],
+          "resolved": false,
+          "churn_pct": 19.04
+        }
+      ]
+    }
+  },
+  "kv_arms": {
+    "llama31-8b": {
+      "GSM8K": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 1319,
+          "accuracy_pct": 70.51,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-bf16__kv-fp8",
+          "label": "BF16 + FP8 KV",
+          "n": 1319,
+          "accuracy_pct": 69.6,
+          "delta_pp": -0.91,
+          "ci_pp": [
+            -2.73,
+            0.91
+          ],
+          "resolved": false,
+          "churn_pct": 11.07
+        },
+        {
+          "arm": "w-fp8__kv-fp8",
+          "label": "FP8 + FP8 KV",
+          "n": 1319,
+          "accuracy_pct": 70.43,
+          "delta_pp": -0.08,
+          "ci_pp": [
+            -2.2,
+            2.05
+          ],
+          "resolved": false,
+          "churn_pct": 15.24
+        }
+      ],
+      "MMLU": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 14042,
+          "accuracy_pct": 68.25,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-bf16__kv-fp8",
+          "label": "BF16 + FP8 KV",
+          "n": 14042,
+          "accuracy_pct": 67.96,
+          "delta_pp": -0.28,
+          "ci_pp": [
+            -0.61,
+            0.04
+          ],
+          "resolved": false,
+          "churn_pct": 3.77
+        },
+        {
+          "arm": "w-fp8__kv-fp8",
+          "label": "FP8 + FP8 KV",
+          "n": 14042,
+          "accuracy_pct": 67.69,
+          "delta_pp": -0.56,
+          "ci_pp": [
+            -0.96,
+            -0.15
+          ],
+          "resolved": true,
+          "churn_pct": 5.93
+        }
+      ],
+      "IFEval": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 541,
+          "accuracy_pct": 47.32,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-bf16__kv-fp8",
+          "label": "BF16 + FP8 KV",
+          "n": 541,
+          "accuracy_pct": 46.21,
+          "delta_pp": -1.11,
+          "ci_pp": [
+            -3.88,
+            1.85
+          ],
+          "resolved": false,
+          "churn_pct": 11.83
+        },
+        {
+          "arm": "w-fp8__kv-fp8",
+          "label": "FP8 + FP8 KV",
+          "n": 541,
+          "accuracy_pct": 48.06,
+          "delta_pp": 0.74,
+          "ci_pp": [
+            -2.4,
+            3.7
+          ],
+          "resolved": false,
+          "churn_pct": 13.31
+        }
+      ]
+    },
+    "qwen25-7b": {
+      "GSM8K": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 1319,
+          "accuracy_pct": 80.29,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-bf16__kv-fp8",
+          "label": "BF16 + FP8 KV",
+          "n": 1319,
+          "accuracy_pct": 0.23,
+          "delta_pp": -80.06,
+          "ci_pp": [
+            -82.18,
+            -77.86
+          ],
+          "resolved": true,
+          "churn_pct": 80.06
+        },
+        {
+          "arm": "w-fp8__kv-fp8",
+          "label": "FP8 + FP8 KV",
+          "n": 1319,
+          "accuracy_pct": 0.23,
+          "delta_pp": -80.06,
+          "ci_pp": [
+            -82.26,
+            -77.86
+          ],
+          "resolved": true,
+          "churn_pct": 80.06
+        }
+      ],
+      "MMLU": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 14042,
+          "accuracy_pct": 74.19,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-bf16__kv-fp8",
+          "label": "BF16 + FP8 KV",
+          "n": 14042,
+          "accuracy_pct": 46.3,
+          "delta_pp": -27.89,
+          "ci_pp": [
+            -28.84,
+            -26.95
+          ],
+          "resolved": true,
+          "churn_pct": 40.76
+        },
+        {
+          "arm": "w-fp8__kv-fp8",
+          "label": "FP8 + FP8 KV",
+          "n": 14042,
+          "accuracy_pct": 47.08,
+          "delta_pp": -27.11,
+          "ci_pp": [
+            -28.08,
+            -26.15
+          ],
+          "resolved": true,
+          "churn_pct": 40.4
+        }
+      ],
+      "IFEval": [
+        {
+          "arm": "w-bf16__kv-bf16",
+          "label": "BF16 (baseline)",
+          "n": 541,
+          "accuracy_pct": 56.38,
+          "delta_pp": 0.0,
+          "ci_pp": [
+            0.0,
+            0.0
+          ],
+          "resolved": false,
+          "churn_pct": 0.0
+        },
+        {
+          "arm": "w-bf16__kv-fp8",
+          "label": "BF16 + FP8 KV",
+          "n": 541,
+          "accuracy_pct": 27.17,
+          "delta_pp": -29.21,
+          "ci_pp": [
+            -33.83,
+            -24.4
+          ],
+          "resolved": true,
+          "churn_pct": 41.04
+        },
+        {
+          "arm": "w-fp8__kv-fp8",
+          "label": "FP8 + FP8 KV",
+          "n": 541,
+          "accuracy_pct": 24.03,
+          "delta_pp": -32.35,
+          "ci_pp": [
+            -36.97,
+            -27.73
+          ],
+          "resolved": true,
+          "churn_pct": 40.48
+        }
+      ]
+    }
+  },
+  "verdicts": [
+    {
+      "claim": "GSM8K at n=1,319 resolves no weight-quantization scheme",
+      "llama": "0 of 3 resolved",
+      "qwen": "0 of 3 resolved",
+      "replicates": true
+    },
+    {
+      "claim": "INT4 GPTQ is the one scheme MMLU separates",
+      "llama": "-1.99 pp, resolved=True",
+      "qwen": "-0.8 pp, resolved=True",
+      "replicates": true
+    },
+    {
+      "claim": "FP8 weights change >10% of GSM8K answers with an unresolved score change",
+      "llama": "14.33% churn, -0.23 pp unresolved",
+      "qwen": "11.98% churn, -1.21 pp unresolved",
+      "replicates": true
+    },
+    {
+      "claim": "INT4 GPTQ scores ABOVE baseline on GSM8K strict-match",
+      "llama": "+1.67 pp",
+      "qwen": "-1.44 pp",
+      "replicates": false,
+      "note": "Opposite signs. The in-context format-copying account in the filter-sensitivity section is specific to Llama-3.1-8B."
+    },
+    {
+      "claim": "INT4 GPTQ degrades IFEval instruction following",
+      "llama": "-4.07 pp, resolved=True",
+      "qwen": "-3.14 pp, resolved=False",
+      "replicates": null,
+      "note": "Same direction and comparable magnitude; resolved only on Llama. n=541 is too small to confirm on Qwen."
+    }
+  ]
+}

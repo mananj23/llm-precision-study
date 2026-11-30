@@ -7,9 +7,9 @@ served with vLLM: quality measured **per prompt** with paired confidence
 intervals, serving performance measured on the same card, and a verified
 measurement floor so that small effects mean something.
 
-Status: **measurements complete.** Six precision configurations, four
-benchmarks, 216 throughput cells, all run on one NVIDIA L40S between 25 and 27
-November 2026. Every number in this repository is generated from the measurement
+Status: **measurements complete.** Six precision configurations across **two
+model families**, four benchmarks, 216 throughput cells, all run on one NVIDIA
+L40S between 25 and 27 November 2026. Every number in this repository is generated from the measurement
 data by `analysis/report_tables.py`; none is typed by hand.
 
 📄 **[report/report.pdf](report/report.pdf)** — the full write-up, 13 pages.
@@ -18,11 +18,12 @@ data by `analysis/report_tables.py`; none is typed by hand.
 
 ## What came out of it
 
-**The measurement floor is exactly zero.** The BF16 baseline was evaluated
-twice, 17 hours and 22 minutes apart on the same GPU. All 1,319 extracted
-answers were byte-identical; correctness disagreement **0.000%**. Every
-difference below is attributable to precision rather than to run-to-run
-variation — a claim most quantization results assert rather than demonstrate.
+**The measurement floor is exactly zero — for one model, and it does not
+transfer.** The Llama baseline was evaluated twice, 17 h 22 m apart on the same
+GPU: all 1,319 extracted answers byte-identical, correctness disagreement
+**0.0000%**. The same measurement on Qwen2.5-7B, identical harness, seed and
+GPU, gives **0.2274%** correctness and **0.3033%** answer-text disagreement. A
+determinism floor is a per-model measurement, not a property of the harness.
 
 **A stable score hides a large change in behaviour.** FP8 weights with an FP8 KV
 cache score **70.43%** on GSM8K against the baseline's **70.51%** — one question
@@ -57,6 +58,26 @@ Both resolved; every 8-bit scheme is indistinguishable from BF16 on both.
 its error should compound with context length. At up to 20,480 tokens on
 LongBench the FP8 KV cache costs **−0.01 pp** — the smallest effect measured
 anywhere in this study.
+
+**A replication, and two things that did not survive it.** The grid was repeated
+on Qwen2.5-7B-Instruct for GSM8K, MMLU and IFEval. Three structural findings
+held: GSM8K resolves no weight scheme at n=1,319 on either family, INT4 GPTQ is
+the only scheme MMLU separates on both, and FP8 weights change >10% of GSM8K
+answers with an unresolved score change on both. Two did not: the noise floor
+(above), and INT4's strict-match *advantage*, which is +1.67 pp on Llama and
+−1.44 pp on Qwen — so the in-context format-copying account offered for it is
+Llama-specific, and the report now says so.
+
+**A one-line flag that removes a model.** `kv_cache_dtype=fp8` costs Llama
+−0.28 pp on MMLU. On Qwen2.5-7B it takes GSM8K from **80.21% to 0.23%**
+(generations become unparseable) and MMLU from 74.19% to 46.30%. The cause is
+known and model-specific — per-tensor FP8 cannot represent Qwen's post-RoPE key
+outlier channels — and is **not** a finding of this repository; §5 of the report
+cites the prior work. What is this repository's own: `verify_checkpoint.py`
+measured the collapse on 100 prompts, printed its own advice that a near-zero
+score means a broken configuration, and returned success, after which ~6
+GPU-hours went into evaluating a dead model. The gate now parses its own number
+and fails closed.
 
 | configuration | GSM8K | MMLU | IFEval | LongBench | peak tok/s | KV tokens |
 |---|---:|---:|---:|---:|---:|---:|
@@ -185,12 +206,26 @@ experiment — and `scripts/common.py` refuses to build rather than let that
 happen silently. INT8 W8A8 is not supported on Blackwell (cc ≥ 10.0).
 Run `make check` on any new machine first.
 
+## This is replication, not discovery
+
+Most of what is reported here is independently established, in several cases by
+work published while these measurements were running: thin-margin concentration
+of quantization damage, flat aggregate scores masking large per-prompt churn,
+GSM8K extraction filters disagreeing about the sign of an effect, the FP8-KV
+collapse on Qwen2.5, and the non-determinism of greedy decoding. §5 of the
+report names the papers. What this repository adds is narrow: a noise floor
+treated as an enforced gate and measured per model, one 2 x 2 factorial measured
+under two framings that disagree, and released per-prompt outcomes for 6
+configurations x 4 benchmarks x 2 model families with the failures and the
+broken configuration included rather than dropped.
+
 ## Honest limitations
 
 See [LIMITATIONS.md](LIMITATIONS.md) and §6 of the report. The short version:
-one model family, one GPU, greedy decoding only, long context capped at 20,480
-tokens, the confidence analysis is MMLU-only, no AWQ arm, no routing result, and
-no correction for multiplicity across the comparison family.
+two model families, one GPU, greedy decoding only, long context capped at 20,480
+tokens, the composition and confidence analyses are Llama-only, Qwen's FP8-KV
+arm is broken and excluded, no AWQ arm, no routing result, and no correction for
+multiplicity across the comparison family.
 
 ## Licence
 

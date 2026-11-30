@@ -8,9 +8,16 @@ Three checks, in order of how much time they save:
     4-bit). If it did not, vLLM may have loaded it in a fallback path -- e.g.
     FP8 on an Ampere card silently becomes weight-only W8A16 Marlin, which is a
     different experiment.
- 3. 100 GSM8K prompts. If accuracy collapses to near zero, the checkpoint is
-    BROKEN -- wrong chat template, missing tokenizer files, bad calibration --
-    not "bad at quantization". Rebuild, do not report it.
+ 3. 100 GSM8K prompts. If accuracy collapses to near zero, the configuration is
+    BROKEN -- wrong chat template, missing tokenizer files, bad calibration, or
+    an unrepresentable KV cache -- not "bad at quantization". Rebuild, do not
+    report it.
+
+    This check is ENFORCED, not advisory. It reads the accuracy lm-eval wrote
+    and exits non-zero below the floor. It used to print the number and the
+    advice and return 0 regardless, which let a Qwen2.5-7B run with an FP8 KV
+    cache score 0.00 here and then consume ~6 GPU-hours of full evaluation
+    before anyone read the log. A gate nobody reads is not a gate.
 
     python scripts/verify_checkpoint.py llama31-8b__w-fp8__kv-bf16
     python scripts/verify_checkpoint.py llama31-8b__w-fp8__kv-bf16 --n 100
@@ -95,12 +102,42 @@ def kv_cache_tokens_from_log(log_text: str, block_size: int = 16) -> int | None:
     return None
 
 
+def gsm8k_strict_accuracy(out_dir: pathlib.Path) -> float | None:
+    """Read GSM8K strict-match exact_match out of lm-eval's results JSON.
+
+    lm-eval writes results_<timestamp>.json under a sanitised model directory
+    beneath --output_path. Take the newest one. Prefer strict-match; fall back
+    to flexible-extract, then to any exact_match value present.
+    """
+    files = sorted(out_dir.glob("**/results_*.json"), key=lambda p: p.stat().st_mtime)
+    if not files:
+        return None
+    try:
+        data = json.loads(files[-1].read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    res = data.get("results", {}).get("gsm8k", {})
+    for key in ("exact_match,strict-match", "exact_match,flexible-extract"):
+        if isinstance(res.get(key), (int, float)):
+            return float(res[key])
+    for key, val in res.items():
+        if key.startswith("exact_match") and isinstance(val, (int, float)):
+            return float(val)
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("config")
     ap.add_argument("--n", type=int, default=100, help="GSM8K prompts for the sanity check")
     ap.add_argument("--skip-eval", action="store_true", help="files + memory only")
+    ap.add_argument("--min-accuracy", type=float, default=0.15,
+                    help="absolute GSM8K strict-match floor; below this the "
+                         "configuration is treated as broken (default 0.15)")
+    ap.add_argument("--baseline-accuracy", type=float, default=None,
+                    help="BF16 GSM8K score for this family. When given, also "
+                         "requires >= 0.5x this value.")
     ap.add_argument("--bf16-size-gb", type=float, default=None,
                     help="size of the BF16 checkpoint, for the memory ratio check")
     args = ap.parse_args()
@@ -178,13 +215,37 @@ def main() -> int:
         print("\nlm_eval failed. Read the error before rebuilding anything.")
         return rc
 
-    print("\n--- what to do with the number ---")
-    print("  >= ~0.5x the BF16 GSM8K score : fine, proceed to the full eval")
-    print("  near zero                     : broken. Read 20 raw outputs by hand")
-    print("                                  (they are in the _verify samples file),")
-    print("                                  check the chat template and tokenizer")
-    print("                                  files, then rebuild.")
-    print("  somewhere in between          : read 20 outputs anyway before trusting it.")
+    out_dir = pathlib.Path(f"results/quality/_verify/{args.config}")
+    acc = gsm8k_strict_accuracy(out_dir)
+    if acc is None:
+        print("\nFAIL: could not read an accuracy out of lm-eval's own results "
+              f"file under {out_dir}.")
+        print("      Refusing to pass a check whose number cannot be read.")
+        return 3
+
+    print(f"\n--- verdict ---")
+    print(f"  GSM8K strict-match on {args.n} prompts: {acc:.4f}")
+
+    floors = [("absolute floor", args.min_accuracy)]
+    if args.baseline_accuracy is not None:
+        floors.append(("0.5x BF16 baseline", 0.5 * args.baseline_accuracy))
+
+    failed = [(name, thr) for name, thr in floors if acc < thr]
+    if failed:
+        for name, thr in failed:
+            print(f"  FAIL: {acc:.4f} is below the {name} ({thr:.4f}).")
+        print()
+        print("  This configuration is BROKEN, not 'bad at quantization'.")
+        print("  Do NOT evaluate it further and do NOT report its numbers.")
+        print(f"  Read 20 raw outputs by hand: {out_dir}")
+        print("  Check the chat template, the tokenizer files, and -- if this")
+        print("  configuration uses an FP8 KV cache -- whether the model's key")
+        print("  distribution is representable at per-tensor FP8 scale 1.0.")
+        return 4
+
+    for name, thr in floors:
+        print(f"  pass: {acc:.4f} >= {name} ({thr:.4f})")
+    print("  Proceed to the full evaluation.")
     return 0
 
 

@@ -16,13 +16,21 @@ Six precision configurations of Llama-3.1-8B-Instruct were served on one NVIDIA
 L40S under identical conditions and evaluated on GSM8K (n = 1,319), MMLU
 (n = 14,042), IFEval (n = 541) and LongBench (n = 4,750, up to 20,480 tokens),
 with per-prompt outcomes recorded for every configuration, and a throughput grid
-of 216 measured cells. Four results:
+of 216 measured cells. The grid was then repeated on **Qwen2.5-7B-Instruct**
+across three of those benchmarks. Five results:
 
-1. **The measurement floor is exactly zero.** The BF16 baseline was evaluated
-   twice, 17 hours apart, on the same hardware. All 1,319 extracted answers were
-   byte-identical and all 1,319 correctness outcomes agreed. Every difference
-   reported below is therefore a real effect of precision and not run-to-run
-   variation — a claim most quantization papers assert rather than measure.
+Most of what follows is independently established in the literature, in several
+cases by work published while these measurements were running. §5 says which
+parts are corroboration and which three narrow things are this study's own.
+
+1. **The measurement floor is exactly zero — and does not transfer.** The
+   Llama baseline was evaluated twice, 17 hours apart on the same hardware: all
+   1,319 extracted answers byte-identical, all 1,319 correctness outcomes in
+   agreement. The same measurement on Qwen2.5-7B, same harness and seed and GPU,
+   gives **0.2274%** correctness and **0.3033%** answer-text disagreement. A
+   noise floor is a per-model measurement, not a property of the harness, and
+   assuming one model's floor for another would have made every Qwen effect
+   below ~0.23 pp uninterpretable while still reporting it.
 
 2. **A near-unchanged score hides a large change in behaviour — but the change
    is confined to the model's near-ties.** FP8 weights with an FP8 KV cache
@@ -55,6 +63,17 @@ of 216 measured cells. Four results:
    Both effects are resolved; every 8-bit scheme is indistinguishable from BF16
    on both. The model becomes more bound to the surface form in its context and
    less able to follow an instruction stated in words.
+
+5. **A one-line runtime flag removes a model, and the check written to catch
+   that did not.** `kv_cache_dtype=fp8` costs Llama −0.28 pp on MMLU. On
+   Qwen2.5-7B it takes GSM8K from 80.21% to **0.23%** — generations become
+   unparseable — and MMLU from 74.19% to 46.30%. The cause is known and
+   model-specific (per-tensor FP8 cannot hold Qwen's post-RoPE key outlier
+   channels; §5 cites the prior work). The part that is this study's own fault:
+   `verify_checkpoint.py` ran 100 prompts, measured 0.00, printed its own
+   advice that a near-zero score means a broken configuration, and returned
+   success — after which six GPU-hours went into evaluating a dead model. A
+   validation step nobody reads is not a validation step.
 
 That last pair also constrains how any quantization result can be compared with
 published figures. On GSM8K, INT4 GPTQ's accuracy delta is **+1.67 pp under
@@ -147,7 +166,7 @@ It is reported as absent rather than quietly dropped.
 
 ## 4. Results
 
-### 4.1 The floor is zero
+### 4.1 The floor is zero — for this model
 
 The BF16 baseline was evaluated on GSM8K at 21:14 on 25 November and again at
 14:36 on 26 November — 17 hours and 22 minutes apart, on the same GPU, with a
@@ -167,6 +186,13 @@ This is the result that makes the rest of the report possible. A 0.9-point
 difference between two configurations means nothing if repeating one of them
 moves it by 0.9 points. Here, repeating it moves it by nothing, so every
 difference below is attributable to precision.
+
+**It does not transfer.** The same measurement on Qwen2.5-7B-Instruct, under the
+identical harness, decoding settings, seed and GPU, gives a floor that is *not*
+zero: 0.2274% of correctness outcomes and 0.3033% of extracted answers differ
+between two runs (3 and 4 prompts of 1,319). §4.9 gives the numbers. Determinism
+here is a property of a model's kernel path, not of the harness, so the floor is
+measured per model rather than assumed from another.
 
 ### 4.2 Accuracy
 
@@ -513,7 +539,222 @@ where FP8 has hardware support and W4A16 must dequantize to compute, the 4-bit
 scheme is dominated on both axes. Its advantage is memory footprint, which
 matters on smaller cards and is not what this grid measures.
 
-## 5. What this means
+### 4.9 A second model family
+
+Everything above is one model. The grid was repeated on **Qwen2.5-7B-Instruct**,
+a deliberately different architecture: 28 layers and 4 KV heads against Llama's
+32 and 8, so 56 KiB of KV cache per token rather than 128. GSM8K, MMLU and
+IFEval were rerun across the same six precision settings. Only the BF16-KV arms
+are comparable, because Qwen's FP8 KV cache does not work at all (§4.10).
+
+**The floor first, because it is not the same.**
+
+| | runs | accuracy | correctness disagreement | extracted-answer disagreement |
+|---|---|---|---:|---:|
+| Llama-3.1-8B | 17 h 22 m apart | 70.51% / 70.51% | **0.0000%** (0 of 1,319) | **0.0000%** (0) |
+| Qwen2.5-7B | 22 min apart | 80.21% / 80.29% | **0.2274%** (3) | **0.3033%** (4) |
+
+Qwen is not bit-reproducible where Llama is, under the same harness, the same
+greedy decoding, the same fixed seed and the same GPU. The Qwen pair was 22
+minutes apart against Llama's 17 hours, so elapsed time is not the variable.
+
+This matters beyond bookkeeping. Had the Llama floor been assumed to carry over,
+every Qwen effect smaller than about 0.23 pp would have been uninterpretable and
+reported anyway. The measured Qwen effects (−0.26 to −1.44 pp) do clear it — but
+only because it was measured. **A noise floor is a per-model measurement.**
+
+**What replicates.** Weight-quantization arms, each against its own family's
+baseline:
+
+| | Llama-3.1-8B | | | Qwen2.5-7B | | |
+|---|---:|---:|---:|---:|---:|---:|
+| | acc | Δ | churn | acc | Δ | churn |
+| **GSM8K** | | | | | | |
+| BF16 | 70.51% | — | — | 80.21% | — | — |
+| FP8 W8A8 | 70.28% | −0.23 | 14.3% | 79.08% | −1.21 | 12.0% |
+| INT8 W8A8 | 70.20% | −0.30 | 13.5% | 79.38% | −0.91 | 11.2% |
+| INT4 GPTQ | 72.18% | **+1.67** | 22.0% | 78.85% | **−1.44** | 14.2% |
+| **MMLU** | | | | | | |
+| BF16 | 68.25% | — | — | 74.19% | — | — |
+| FP8 W8A8 | 68.23% | −0.01 | 4.1% | 73.94% | −0.26 | 2.5% |
+| INT8 W8A8 | 67.70% | −0.54\* | 4.4% | 74.13% | −0.06 | 3.9% |
+| INT4 GPTQ | 66.25% | −1.99\* | 9.4% | 73.39% | −0.80\* | 7.5% |
+| **IFEval** | | | | | | |
+| BF16 | 47.32% | — | — | 56.38% | — | — |
+| FP8 W8A8 | 45.84% | −1.48 | 13.3% | 56.93% | +0.55 | 13.9% |
+| INT8 W8A8 | 46.40% | −0.92 | 16.1% | 58.41% | +2.03 | 14.2% |
+| INT4 GPTQ | 43.25% | −4.07\* | 15.9% | 53.23% | −3.14 | 19.0% |
+
+\* 95% paired-bootstrap interval excludes zero.
+
+Stated as claims rather than impressions:
+
+| claim | Llama | Qwen | holds? |
+|---|---|---|---|
+| GSM8K at n=1,319 resolves no weight scheme | 0 of 3 | 0 of 3 | **yes** |
+| INT4 GPTQ is the one scheme MMLU separates | −1.99, resolved | −0.80, resolved | **yes** |
+| FP8 weights change >10% of GSM8K answers with an unresolved score change | 14.3% churn, −0.23 | 12.0% churn, −1.21 | **yes** |
+| INT4 GPTQ degrades IFEval instruction following | −4.07, resolved | −3.14, not resolved | direction only |
+| INT4 GPTQ scores **above** baseline on GSM8K strict-match | +1.67 | −1.44 | **no** |
+
+The three structural claims hold on a second architecture. The instruction-
+following degradation points the same way with a comparable magnitude but is not
+resolved at n=541, which is what that sample size can support.
+
+**The last row is the useful failure.** §4.3 explained INT4's positive
+strict-match delta on Llama as in-context format copying, and offered it as an
+interpretation flagged as untested. On Qwen the sign reverses. So that account is
+specific to Llama-3.1-8B and does not describe 4-bit quantization in general. The
+*filter-sensitivity* finding stands — the two extractors disagree, and which one
+a paper reports changes its headline — but the mechanism proposed for it does
+not generalise, and this report no longer claims it does.
+
+### 4.10 A one-line flag that destroys a model
+
+On Qwen2.5-7B, `kv_cache_dtype=fp8` — a runtime flag, no checkpoint, no
+calibration — does not degrade the model. It removes it.
+
+| task | BF16 KV | + FP8 KV | Δ | churn |
+|---|---:|---:|---:|---:|
+| GSM8K | 80.21% | **0.23%** | −80.06 | 80.1% |
+| MMLU | 74.19% | 46.30% | −27.89 | 40.8% |
+| IFEval | 56.38% | 27.17% | −29.21 | 41.0% |
+
+The same flag on Llama-3.1-8B costs **−0.28 pp on MMLU**, unresolved.
+
+GSM8K generations become unparseable: lm-eval's strict filter returns
+`[invalid]` where the BF16 baseline returns the answer. The pattern across tasks
+fits the mechanism — multi-token generation, which accumulates error over a long
+decode, is destroyed, while single-token multiple-choice scoring degrades
+severely but survives above chance.
+
+**These numbers are not a result about quantization.** A collapsed configuration
+is a broken configuration, and reporting it as "FP8 KV costs 80 points" would be
+the error §4.1 exists to prevent. They are reported here, separately and never
+pooled with §4.9, for two reasons.
+
+The first is that the cause is known and is not a mistake in this setup. The
+configuration is byte-identical in structure to Llama's; only the model differs.
+Per-tensor FP8 e4m3 cannot represent Qwen2.5's key outlier channels, the error
+enters through the keys rather than the values, full-range per-tensor scales do
+not fix it, and the responsible channels are post-RoPE and large at every token,
+concentrated in a small number of layers including layer 0. vLLM says as much at
+startup: *"may cause accuracy drop without a proper scaling factor."* §5 cites
+the prior work. Calibrated per-head or per-channel key scales are a different
+configuration, which this study did not run.
+
+The second is the part that is this study's own fault, and it is the more
+useful lesson. `scripts/verify_checkpoint.py` exists precisely to catch this: it
+runs 100 GSM8K prompts before any full evaluation and its own documentation says
+a near-zero score means the configuration is broken rather than bad at
+quantization. **It measured 0.00, printed that advice, and returned success.** It
+never read its own number. The pipeline then spent roughly six GPU-hours
+evaluating a dead model across three benchmarks, and the collapse was found days
+later by looking at the results.
+
+The gate now parses the accuracy lm-eval wrote and exits non-zero below an
+absolute floor of 0.15, or below half a supplied baseline, and fails closed when
+the number cannot be read. That is a three-line fix to a check that had been
+written, documented, run, and trusted — while doing nothing.
+
+The practical claim is sharper than anything else in this report. A team that
+validated an FP8 KV cache on Llama and shipped it on Qwen would have shipped a
+model that cannot answer a single arithmetic question, and an aggregate
+regression suite on MMLU alone would have shown a 28-point drop without
+explaining it. **Quantization settings do not transfer across model families,
+and a validation step nobody reads is not a validation step.**
+
+## 5. Related work, and what is corroboration rather than discovery
+
+This study was designed and run before its literature was surveyed properly,
+which is the wrong order. Having surveyed it, most of what is reported above is
+independently established, in several cases by work published while these
+measurements were being taken. Saying so is not modesty; a reader who knows this
+area will know it, and a report that does not say it is less trustworthy than one
+that does.
+
+**Damage concentrates at thin margins (§4.6).** This is the central result of
+*Flat Score, Amplified Failures: How the Error Budget Masks Damage in Quantized
+LLM Agents* (arXiv:2607.27275), whose own title states the thesis of §4.4 — a
+flat aggregate hiding damage underneath. That work gives the logit-margin
+account directly: quantization perturbs logits by roughly zero-mean noise, so
+only thin-margin decisions flip. It also reports that the flipped set reuses the
+model's existing failures (0.97 correlation, 0.18% novel), which is the same
+conclusion §4.5 reached after correcting itself. *Boundary-Aware Quantization*
+(arXiv:2607.01478) measures the same geometry on image classifiers: 6-bit weight
+quantization losing 0.0029 accuracy while changing 5.3% of decisions overall and
+24.5% inside the low-margin band. *Which Decisions Low-Bit Quantization Breaks,
+and How to Predict Them* (arXiv:2608.06564) runs the margin analysis across 16
+models from 8 families at 4, 3 and 2 bits, and finds margins shrink by a factor
+that collapses with bit-width. *The Vulnerability Window* (arXiv:2611.27155)
+models the flip rate as Φ(−|m|/σ) for quantized reward models.
+
+Against that, §4.6 contributes a replication on two instruction-tuned LLMs with
+a measured determinism floor underneath it, and the specific operational number
+— 98.6% of weight-quantization damage inside the least-confident quartile, 1
+damaged prompt in 6,397 above 1.75 nats. It does not contribute the mechanism.
+
+**Extraction-filter sensitivity (§4.3).** Also known. *vSkipper*
+(arXiv:2609.37062, Appendix E.2) reports lm-eval's two GSM8K filters disagreeing
+by 11 pp on one checkpoint, with flexible extraction putting its cost at −5.53 pp
+and strict-match at +5.31 — a sign flip, larger than the one here, already in
+print. *Where KV-Cache Error Lives in Looped Language Models*
+(arXiv:2610.41825) finds rescoring with the flexible rule moving a quantization
+gap from −3.31 to −0.18 points. Several papers report the strict-to-flexible
+offset as an extraction artifact of 11 pp or more.
+
+**FP8 KV-cache collapse on Qwen2.5 (§4.10).** Documented independently, and the
+mechanism is better understood elsewhere than here. Work on 4-bit KV decoding on
+Hopper (arXiv:2611.30027) reports the same collapse of the Qwen2.5 family inside
+vLLM under FP8 and NVFP4 KV caches, locates the error in the keys, attributes it
+to post-RoPE key channels that are large at every token, and identifies one to
+four responsible layers including layer 0, with layer-0 protection as the
+mitigation. A tracked vLLM issue states flatly that per-tensor e4m3 cannot hold
+Qwen's key outlier channels and that full-range per-tensor scales do not help,
+and a separate vLLM issue reports silent corruption on Qwen-VL models with
+default scaling while another family under the same code path is unaffected.
+*Alignment Collapse Under KV Cache Quantization* (arXiv:2606.09864) measures the
+safety-side consequence across nine models. §4.10 adds a careful paired
+measurement across three tasks with intervals, and the observation about the
+verification gate — which is about this project's engineering, not about
+quantization.
+
+**Run-to-run nondeterminism (§4.1, §4.9).** A crowded area. *Understanding and
+Mitigating Numerical Sources of Nondeterminism in LLM Inference*
+(arXiv:2506.09501) shows greedy decoding is not deterministic across GPU count,
+batch size and hardware version. Thinking Machines Lab's work on batch-invariant
+kernels identifies batch-shape-dependent reduction order as the cause, and
+*BlockLock* (arXiv:2611.06977) finds inference can fail to reproduce even at
+batch size 1 with a fixed seed when kernel dispatch is not repeat-stable.
+*Greedy Decoding Is Not Precision-Invariant* (arXiv:2609.26621) sits at exactly
+the precision-by-determinism intersection. What §4.9 adds is narrow and
+practical: the floor differs between two models in the same harness on the same
+card, which is why it belongs in a quantization protocol rather than in a
+footnote.
+
+**Paired evaluation statistics (§2).** The resolution framework is Kotawala,
+*Resolution Diagnostics for Paired LLM Evaluation* (arXiv:2605.30315, ICML
+2026); the case for paired, question-level inference is Miller, *Adding Error
+Bars to Evals* (arXiv:2411.00640); Bowyer et al. (arXiv:2503.01747) show the
+normal approximation understates uncertainty below roughly 300 prompts. None of
+that is this study's.
+
+**What is left that is this study's own.** Three things, all small:
+
+1. The discipline of treating the noise floor as a **gate** rather than a
+   statistic, measured per model, and the demonstration that it does not
+   transfer between two models in one harness.
+2. A single 2 × 2 factorial measured under both the damage-set framing and the
+   symmetric interaction contrast, showing the first produces a clean,
+   replicated, resolved result that the second does not support (§4.5).
+3. Released per-prompt outcomes for 6 configurations × 4 benchmarks × 2 model
+   families, with the failures and the broken configuration included rather
+   than dropped.
+
+That is a replication-and-protocol contribution, not a novel finding, and it is
+described as such.
+
+## 6. What this means
 
 For practitioners:
 
@@ -556,14 +797,24 @@ regime where the loss bites: the aggregate is designed to be preserved, and the
 per-prompt behaviour is not. Releasing per-prompt outcomes costs nothing and
 makes the difference visible. This repository releases them.
 
-## 6. Limitations
+## 7. Limitations
 
 Stated plainly, because several of them bound the claims above.
 
-- **One model, one family.** Llama-3.1-8B-Instruct only. Nothing here
-  establishes that the composition structure generalizes. A Qwen2.5-7B
-  replication grid is specified in the repository and not yet run; it is the
-  single most valuable next experiment and it is cheap.
+- **Two models, two families.** Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct.
+  Two is enough to show that something does not transfer (the floor, and INT4's
+  strict-match advantage) and not enough to establish that anything does. The
+  2 × 2 composition analysis (§4.5) and the confidence analysis (§4.6) remain
+  single-family, the former because Qwen's FP8 KV arm is broken and the latter
+  because it needs MMLU log-likelihoods that were only collected for Llama.
+- **LongBench and the throughput grid were run on Llama only.** The Qwen
+  replication covers GSM8K, MMLU and IFEval.
+- **The noise-floor pair is absent from the default collection.**
+  `scripts/collect_logs.py` defaults to `--keep latest`, one run per
+  (config, task), which drops the repeat run. The floor is reproduced with
+  `--keep all`; `analysis/replication.py` falls back to the per-run accuracy
+  tables committed under `results/quality/` and asserts they agree with the
+  recorded per-prompt figures.
 - **One GPU.** All results are L40S. The throughput ordering in particular is
   hardware-specific — the INT4-versus-FP8 conclusion would likely differ on a
   card without FP8 support.
@@ -597,7 +848,7 @@ Stated plainly, because several of them bound the claims above.
   the three resolved MMLU effects have intervals far from zero and are unlikely
   to be, but this is noted rather than corrected.
 
-## 7. Reproduction
+## 8. Reproduction
 
 ```bash
 git clone https://github.com/mananj23/llm-precision-study

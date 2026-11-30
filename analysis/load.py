@@ -121,14 +121,33 @@ def _split_filters(block: pd.DataFrame, n_docs: int) -> dict[str, pd.DataFrame]:
     return {"flexible-extract": first, "strict-match": second}
 
 
-def load_gsm8k(validate: bool = True) -> tuple[pd.DataFrame, list[FilterCheck]]:
+def load_gsm8k(validate: bool = True, family: str = "llama31-8b"
+               ) -> tuple[pd.DataFrame, list[FilterCheck]]:
     """Per-document GSM8K outcomes with a real `filter` column.
 
-    Returns (frame, checks). The frame has one row per
-    (config, run_id, filter, doc_id).
+    Two parquet vintages are supported. Collections made with the FIXED
+    `scripts/collect_logs.py` carry a `filter_name` column and are already
+    deduplicated to one filter per document -- use it directly, no recovery
+    needed. Older collections carry 2 x 1319 rows per config with no filter
+    column; those go through the filter-major recovery below, which is then
+    proved against lm-eval's own printed table.
+
+    Returns (frame, checks). One row per (config, run_id, filter, doc_id).
     """
     raw = pd.read_parquet(PER_PROMPT)
-    raw = raw[raw.task == "gsm8k"]
+    raw = raw[(raw.task == "gsm8k") & (raw.config.str.startswith(family))]
+
+    if "filter_name" in raw.columns and raw.filter_name.notna().all():
+        df = raw.copy()
+        df["filter"] = df.filter_name
+        checks = [
+            FilterCheck(cfg, "gsm8k", run,
+                        {f: float(g.correct.mean()) for f, g in blk.groupby("filter")},
+                        _printed_values(cfg, "gsm8k", run), True)
+            for (cfg, run), blk in df.groupby(["config", "run_id"])
+            if len(blk) >= GSM8K_N
+        ]
+        return df[df.groupby(["config", "run_id"]).doc_id.transform("size") >= GSM8K_N], checks
 
     frames, checks = [], []
     for (config, run_id), block in raw.groupby(["config", "run_id"], sort=True):
@@ -157,10 +176,10 @@ def load_gsm8k(validate: bool = True) -> tuple[pd.DataFrame, list[FilterCheck]]:
     return out, checks
 
 
-def load_mmlu() -> pd.DataFrame:
+def load_mmlu(family: str = "llama31-8b") -> pd.DataFrame:
     """Per-document MMLU outcomes, subtasks stacked, one row per document."""
     raw = pd.read_parquet(PER_PROMPT)
-    raw = raw[raw.task.str.startswith("mmlu_")].copy()
+    raw = raw[raw.task.str.startswith("mmlu_") & raw.config.str.startswith(family)].copy()
     counts = raw.groupby("config").size()
     wrong = counts[counts != MMLU_N]
     if len(wrong):
@@ -175,10 +194,11 @@ IFEVAL_N = 541
 IFEVAL_METRIC = "prompt_level_strict_acc"
 
 
-def load_ifeval() -> pd.DataFrame:
+def load_ifeval(family: str = "llama31-8b") -> pd.DataFrame:
     """Per-prompt IFEval outcomes. One filter, one metric, one row per prompt."""
     raw = pd.read_parquet(PER_PROMPT)
-    raw = raw[(raw.task == "ifeval") & (raw.metric_name == IFEVAL_METRIC)].copy()
+    raw = raw[(raw.task == "ifeval") & (raw.metric_name == IFEVAL_METRIC)
+              & raw.config.str.startswith(family)].copy()
     counts = raw.groupby("config").size()
     wrong = counts[counts != IFEVAL_N]
     if len(wrong):
